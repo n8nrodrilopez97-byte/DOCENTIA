@@ -1,6 +1,6 @@
 # Arquitectura de DOCENTIA
 
-Documento técnico del incremento 1. Describe cómo está construida la aplicación, por qué se tomaron las decisiones y dónde vive cada responsabilidad.
+Documento técnico de los incrementos 1 y 2. Describe cómo está construida la aplicación, por qué se tomaron las decisiones y dónde vive cada responsabilidad.
 
 ---
 
@@ -34,6 +34,20 @@ C:\DOCENTIA
 │   │   ├── globals.css                 # Tokens, base y utilidades
 │   │   ├── not-found.tsx               # 404 institucional
 │   │   ├── auth/callback/route.ts      # Intercambio de código/token de Supabase
+│   │   ├── (public)/                   # Grupo público sin shell de dashboard
+│   │   │   ├── layout.tsx              # Header y footer institucionales
+│   │   │   └── oportunidades/
+│   │   │       ├── page.tsx            # Catálogo con filtros y paginación
+│   │   │       ├── loading.tsx
+│   │   │       ├── [slug]/             # Detalle público + loading
+│   │   │       └── guardadas/          # Lista privada del docente
+│   │   ├── oportunidades/actions.ts    # Server actions de guardado y seguimiento
+│   │   ├── admin/                      # Panel administrativo protegido
+│   │   │   ├── layout.tsx              # requireAdmin + navegación admin
+│   │   │   ├── actions.ts              # Alta/edición, estados y fuentes
+│   │   │   ├── loading.tsx
+│   │   │   ├── oportunidades/          # Listado, alta y edición
+│   │   │   └── fuentes/page.tsx
 │   │   ├── (auth)/                     # Grupo público de autenticación
 │   │   │   ├── layout.tsx              # Shell visual + verificación de config
 │   │   │   ├── login/page.tsx
@@ -57,6 +71,8 @@ C:\DOCENTIA
 │   │   ├── marketing/                  # Secciones de la landing
 │   │   ├── auth/                       # Formularios y shell de autenticación
 │   │   ├── dashboard/                  # Sidebar, header, overview, coming-soon
+│   │   ├── opportunities/              # Tarjetas, filtros, guardado y seguimiento
+│   │   ├── admin/                      # Formularios y acciones editoriales
 │   │   └── profile/                    # Formulario de perfil
 │   ├── config/                         # site.ts, navigation.ts
 │   ├── lib/
@@ -80,8 +96,10 @@ C:\DOCENTIA
 
 ### Convención de grupos de rutas
 
+- `(public)` agrega el header y footer institucionales a catálogo, detalle y guardadas.
 - `(auth)` y `(app)` no agregan segmento a la URL: existen para separar layouts.
-- Todo lo privado cuelga de `/dashboard/*`.
+- Todo lo privado del docente cuelga de `/dashboard/*`; guardadas y administración tienen protección propia porque no usan el shell del panel.
+- `/admin/*` se protege en tres capas: proxy, `requireAdmin` en el layout y políticas RLS con `is_admin()`.
 - Las páginas "próximas" reutilizan `ComingSoonPage` y declaran su etapa del roadmap.
 
 ---
@@ -143,11 +161,20 @@ Decisiones clave:
 `src/proxy.ts` exporta `proxy(request)`:
 
 1. Si Supabase no está configurado, deja pasar la petición (la app muestra el aviso de configuración).
-2. Si la ruta es privada (`/dashboard`) y no hay usuario, redirige a `/login?next=...`.
-3. Si hay usuario y visita `/login` o `/registro`, redirige a `/dashboard`.
+2. Si la ruta es privada (`/dashboard`, `/oportunidades/guardadas`, `/admin`) y no hay usuario, redirige a `/login?next=...`.
+3. Si hay usuario y visita `/login`, `/registro` o `/recuperar`, redirige a `/dashboard`.
 4. Refresca la sesión y propaga cookies en la respuesta.
 
 En Next 16 la convención `middleware` está deprecada y fue renombrada a `proxy`; por eso el archivo se llama `src/proxy.ts`.
+
+### Flujo del catálogo y la administración
+
+1. `/oportunidades` resuelve parámetros con Zod, consulta `lib/data/opportunities` y pasa resultados ya filtrados a componentes presentacionales.
+2. La búsqueda usa `ilike` sobre título, institución y especialidad, con `sanitizeSearchTerm` para neutralizar la gramática de filtros de PostgREST.
+3. El filtro de vigencia se combina con la búsqueda en una sola expresión `or(...)` y excluye fechas de cierre anteriores a hoy en Tucumán.
+4. El detalle consulta por slug; si la publicación está vencida, conserva la ficha como referencia pero bloquea guardado y seguimiento.
+5. Los formularios administrativos son server actions: validan con Zod, exigen `requireAdmin`/`isUserAdmin`, verifican la transición permitida y recién después escriben. RLS vuelve a exigir `is_admin()`.
+6. Guardados y seguimiento usan server actions con identidad tomada de la sesión y RLS de propietario; el cliente nunca envía un `user_id` confiable.
 
 ---
 
@@ -177,13 +204,23 @@ Experiencia declarada: institución, cargo, nivel, período (`started_on` / `end
 
 ### `opportunity_sources`
 
-Fuentes del catálogo: nombre, tipo (`oficial`, `institucion_privada`, `comunidad`, `particular`), URL base, frecuencia de revisión, activa/inactiva.
+Fuentes del catálogo: nombre, slug único, tipo (`oficial`, `institucion_privada`, `comunidad`, `particular`), URL, jurisdicción, departamento, método de consulta, frecuencia, estado activo e hitos de revisión.
 
 ### `opportunities`
 
-Oportunidades: título, descripción, tipo, institución, nivel, especialidad, ubicación (provincia/departamento/localidad), fechas de publicación y cierre, origen, URL de origen, estado (`pendiente_revision`, `publicada`, `actualizada`, `vencida`, `cerrada`, `rechazada`), verificación y `search_vector` con índice GIN.
+Oportunidades: slug único, título, descripción, requisitos, documentación, tipo de cargo/contratación, tipo, institución, nivel, especialidad, ubicación (provincia/departamento/localidad), fechas de publicación y cierre, origen, URL de origen, estado (`pendiente_revision`, `publicada`, `actualizada`, `vencida`, `cerrada`, `rechazada`), verificación, responsable (`verified_by`, `created_by`) y `search_vector` con índice GIN.
 
-Las cuatro migraciones son idempotentes en lo posible (`if not exists`, `drop policy if exists`) y no contienen datos de ejemplo.
+La vigencia no depende solo del estado editorial: se calcula con la fecha de cierre en `America/Argentina/Tucuman`. El catálogo excluye por consulta las publicaciones con `closes_at` anterior a hoy y el detalle muestra el aviso de vencimiento sin habilitar guardado ni seguimiento.
+
+### `user_roles`
+
+Roles administrativos (`user_id`, `role`, `granted_by`, `granted_at`). Solo admite `admin` en esta etapa y se asigna manualmente por SQL Editor o `service_role`; no existe política de escritura para usuarios comunes.
+
+### `saved_opportunities` y `opportunity_tracking`
+
+Datos privados de cada docente. `saved_opportunities` guarda la lista personal con unicidad `(user_id, opportunity_id)`. `opportunity_tracking` agrega estado, nota, fecha de postulación y próximo paso, también con unicidad por usuario y oportunidad. Ambas tablas tienen RLS de propietario y las políticas de alta/actualización exigen que la oportunidad siga publicada y abierta.
+
+Las migraciones son idempotentes en lo posible (`if not exists`, `drop policy if exists`) y no contienen datos de ejemplo. Una migración ya aplicada no se edita: el endurecimiento de las políticas de guardado y seguimiento (vigencia por fecha de cierre y coherencia de fechas) se agregó como `0007_tracking_vigency_guards.sql`, que reemplaza las políticas de `0006` sin tocar el archivo original.
 
 ---
 
@@ -194,10 +231,13 @@ Las cuatro migraciones son idempotentes en lo posible (`if not exists`, `drop po
 | `profiles` | sin acceso | select/insert/update solo `auth.uid() = id` | total |
 | `teacher_titles` | sin acceso | CRUD solo del titular | total |
 | `teacher_experience` | sin acceso | CRUD solo del titular | total |
-| `opportunity_sources` | lectura de activas | lectura de activas | total |
-| `opportunities` | lectura de `publicada` / `actualizada` | lectura de `publicada` / `actualizada` | total |
+| `opportunity_sources` | lectura de activas | lectura de activas; admin: todas, insert/update | total |
+| `opportunities` | lectura de `publicada` / `actualizada` | lectura pública; admin: todas, insert/update | total |
+| `user_roles` | sin acceso | select del propio rol o todos si es admin | total |
+| `saved_opportunities` | sin acceso | CRUD solo del titular | total |
+| `opportunity_tracking` | sin acceso | CRUD solo del titular | total |
 
-Los inserts de catálogo se harán con `service_role` desde procesos administrativos (Etapa 3). El cliente público nunca escribe oportunidades.
+No hay política de DELETE sobre oportunidades ni fuentes: se rechazan, cierran o desactivan, pero no se borran desde la aplicación. Los inserts administrativos siguen pasando por la sesión del administrador y por RLS; `service_role` solo se usa para tareas operativas externas a la UI.
 
 ---
 
@@ -250,10 +290,14 @@ Vitest en entorno node, sin DOM:
 | `lib/validation/auth.test.ts` | contraseñas, registro, login |
 | `lib/validation/profile.test.ts` | perfil, normalización, límites |
 | `lib/domain/opportunities.test.ts` | contrato de oportunidad, filtros, vigencia, origen |
+| `lib/domain/opportunities-admin.test.ts` | vigencia, verificación y transiciones editoriales |
+| `lib/validation/opportunity.test.ts` | catálogo, alta/edición, guardado, seguimiento |
+| `lib/data/opportunities.test.ts` | sanitización de búsqueda para PostgREST |
+| `lib/utils.test.ts` | slugs y fechas en zona de Tucumán |
 | `lib/services/profile-completeness.test.ts` | cálculo de completitud |
 | `lib/auth/redirect.test.ts` | sanitización de redirecciones |
 
-Comando: `npm test`. No hay tests E2E de navegador en este incremento; la verificación visual se hizo manualmente con capturas en 390 px y 1440 px.
+Comando: `npm test`. La verificación visual se hace con capturas en 390 px y 1440 px, comprobando ausencia de scroll horizontal. Las pruebas de aislamiento entre dos usuarios se ejecutan contra Supabase con sesiones reales y se documentan en el informe del incremento.
 
 ---
 
@@ -269,7 +313,7 @@ Comando: `npm test`. No hay tests E2E de navegador en este incremento; la verifi
 ## 12. Deuda técnica conocida
 
 1. No hay generación automática de tipos desde Supabase (`supabase gen types`); `src/types/database.ts` es manual.
-2. No hay panel de administración ni ingesta de oportunidades (Etapa 3).
-3. El catálogo no tiene búsqueda ni filtros operativos todavía.
-4. No hay tests E2E ni de integración contra una instancia real de Supabase.
+2. No hay ingesta automática de oportunidades ni scraping (por decisión de producto).
+3. No hay alertas ni notificaciones por correo en plataforma.
+4. No hay tests E2E automatizados ni historial de auditoría de acciones administrativas.
 5. La exportación/eliminación de datos personales está declarada en la UI como próxima, no implementada.

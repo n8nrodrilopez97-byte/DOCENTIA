@@ -15,7 +15,14 @@ export function getInitials(firstName?: string | null, lastName?: string | null)
 
 /** Formatea una fecha en español argentino, sin depender del locale del servidor. */
 export function formatDate(value: string | Date, options?: Intl.DateTimeFormatOptions) {
-  const date = typeof value === "string" ? new Date(value) : value;
+  // Las fechas puras (AAAA-MM-DD) se interpretan al mediodía UTC para que al
+  // formatearlas en hora de Tucumán nunca retrocedan un día.
+  const date =
+    typeof value === "string"
+      ? /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? new Date(`${value}T12:00:00Z`)
+        : new Date(value)
+      : value;
   if (Number.isNaN(date.getTime())) return "—";
 
   return new Intl.DateTimeFormat("es-AR", {

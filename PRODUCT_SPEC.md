@@ -455,9 +455,11 @@ Cantidad de docentes que utilizan DOCENTIA recurrentemente para descubrir y gest
 
 ---
 
-## 16. Estado de implementación — Incremento 1
+## 16. Estado de implementación — Incrementos 1 y 2
 
-> Actualizado al cierre del primer incremento. El detalle técnico vive en `ARCHITECTURE.md` y el avance por etapa en `ROADMAP.md`.
+> Actualizado al cierre del segundo incremento. El detalle técnico vive en `ARCHITECTURE.md`, las decisiones en `DECISIONS.md` y el avance por etapa en `ROADMAP.md`.
+
+### Incremento 1 — Identidad, autenticación y perfil
 
 Implementado y verificado:
 
@@ -465,14 +467,25 @@ Implementado y verificado:
 - Autenticación real con Supabase: registro, inicio y cierre de sesión, recuperación y actualización de contraseña, protección de rutas privadas.
 - Perfil profesional con validación Zod, RLS y cálculo de completitud.
 - Panel docente con bienvenida, completitud, estado de cuenta, oportunidades recientes, alertas y grilla de módulos.
-- Fundamentos del dominio de oportunidades: tipos, estados, contrato de datos y tablas con RLS, **sin registros cargados**.
-- Migraciones de `profiles`, `teacher_titles`, `teacher_experience`, `opportunity_sources` y `opportunities`.
+- Migraciones `0001` a `0004` con RLS activo.
+
+### Incremento 2 — Motor de oportunidades laborales
+
+Implementado en código y con migraciones versionadas (`0005` a `0007`):
+
+- Catálogo público `/oportunidades` con búsqueda por texto, filtros por localidad, nivel, especialidad y tipo, orden por publicación/verificación/cierre, paginación y estados vacío, error y carga.
+- Ficha pública `/oportunidades/[slug]` con descripción, requisitos, documentación, fechas, ubicación, tipo de contratación, fuente original enlazada, verificación y vigencia calculada en hora de Tucumán.
+- Lista privada `/oportunidades/guardadas` y seguimiento personal con estados `me_interesa`, `preparando_documentacion`, `postulacion_realizada`, `en_proceso` y `finalizada`, nota personal y fechas.
+- Panel administrativo protegido `/admin/oportunidades` (alta, edición, publicación, actualización, rechazo, cierre, vencimiento) y `/admin/fuentes`.
+- Roles administrativos en `user_roles` con función `public.is_admin()`, asignados únicamente por SQL o `service_role`, nunca desde el cliente.
+- Guardado y seguimiento privados por usuario con RLS de propietario y restricción a publicaciones abiertas.
+- Sin datos inventados: el catálogo permanece vacío hasta que un administrador cargue y verifique información real.
 
 No implementado (se muestra como próximo, nunca como operativo):
 
-- Catálogo de oportunidades con búsqueda, filtros, guardados y seguimiento (Etapa 2).
-- Legajo digital con títulos, experiencia y documentación adjunta (Etapa 2).
-- Panel de administración y fuentes de información (Etapa 3).
+- Alertas personalizadas por correo o en plataforma (Etapa 3).
+- Legajo digital con títulos, experiencia y documentación adjunta (Etapa 2/3).
+- Ingesta automática de fuentes; la carga es manual y verificada.
 - Suscripciones y DOCENTIA PRO (Etapa 4).
 - Asistente docente con IA (Etapa 5).
 - Formación y marketplace (Etapa 6).

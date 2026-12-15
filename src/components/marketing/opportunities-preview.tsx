@@ -1,4 +1,5 @@
 import {
+  ArrowRight,
   BookOpen,
   Briefcase,
   Building2,
@@ -8,7 +9,9 @@ import {
   ShieldCheck,
   UserCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { SectionHeading } from "./section-heading";
 
 const opportunityTypes = [
@@ -40,13 +43,19 @@ export function OpportunitiesPreview() {
           <div className="mt-8 rounded-xl border border-white/12 bg-white/[0.05] p-5 sm:p-6">
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="size-5 text-terracotta-tint" />
-              <p className="font-semibold text-cream">Catálogo en preparación</p>
+              <p className="font-semibold text-cream">Catálogo abierto con información verificada</p>
             </div>
             <p className="mt-2 text-sm leading-relaxed text-cream/70">
-              Estamos definiendo las fuentes oficiales de Tucumán y el circuito de verificación. El catálogo se
-              habilita en la próxima etapa: no vamos a publicar convocatorias sin respaldo ni a presentar
-              publicaciones comunitarias como oficiales.
+              Solo publicamos oportunidades con fuente identificable, fecha de publicación y verificación registrada.
+              Si todavía no hay publicaciones reales de Tucumán, vas a ver el catálogo vacío: no vamos a inventar
+              convocatorias ni a presentar publicaciones de terceros como oficiales.
             </p>
+            <Link
+              href="/oportunidades"
+              className={buttonVariants({ variant: "accent", size: "sm", className: "mt-4 h-9 px-4" })}
+            >
+              Explorar oportunidades <ArrowRight />
+            </Link>
           </div>
         </div>
 

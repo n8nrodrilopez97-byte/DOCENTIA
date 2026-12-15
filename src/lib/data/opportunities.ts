@@ -3,6 +3,7 @@ import type {
   Database,
   OpportunityRow,
   OpportunitySourceRow,
+  OpportunityStatus,
   OpportunityTrackingRow,
   SavedOpportunityRow,
   TrackingStatus,
@@ -72,17 +73,13 @@ export interface CatalogFacets {
 /** Limpia caracteres con significado en la gramática de filtros de PostgREST. */
 export function sanitizeSearchTerm(term: string): string {
   return term
-    .replace(/[,()"%\\*]/g, " ")
+    .replace(/[,()"%\\*:]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
 }
 
-export async function searchPublicOpportunities(
-  client: Client,
-  params: CatalogSearchParams,
-): Promise<CatalogResult> {
-  const from = (params.page - 1) * CATALOG_PAGE_SIZE;
+function buildPublicOpportunityQuery(client: Client, params: CatalogSearchParams) {
   const term = sanitizeSearchTerm(params.q);
   const today = getTodayInTucuman();
 
@@ -121,7 +118,28 @@ export async function searchPublicOpportunities(
       query = query.order("published_at", { ascending: false });
   }
 
-  const { data, error, count } = await query.range(from, from + CATALOG_PAGE_SIZE - 1);
+  return query;
+}
+
+export async function searchPublicOpportunities(
+  client: Client,
+  params: CatalogSearchParams,
+): Promise<CatalogResult> {
+  const from = (params.page - 1) * CATALOG_PAGE_SIZE;
+  const { data, error, count } = await buildPublicOpportunityQuery(client, params).range(
+    from,
+    from + CATALOG_PAGE_SIZE - 1,
+  );
+
+  // PostgREST responde 416 (PGRST103) si la página pedida está fuera del total.
+  // En ese caso recuperamos el total real con una consulta sin desplazamiento
+  // para mostrar «esta página no tiene más resultados» en lugar de un error.
+  if (error?.code === "PGRST103") {
+    const total = await buildPublicOpportunityQuery(client, params).range(0, 0);
+    if (!total.error) {
+      return { items: [], total: total.count ?? 0, failed: false };
+    }
+  }
 
   if (error) {
     return { items: [], total: 0, failed: true };
@@ -181,7 +199,7 @@ export async function getPublicOpportunityBySlug(
 // ---------------------------------------------------------------------------
 export async function listAdminOpportunities(
   client: Client,
-  status?: string,
+  status?: OpportunityStatus,
 ): Promise<OpportunityRow[]> {
   let query = client.from("opportunities").select("*").order("updated_at", { ascending: false }).limit(200);
   if (status) query = query.eq("status", status);
@@ -327,7 +345,6 @@ export async function createSource(
   client: Client,
   values: SourceFormInput,
   slug: string,
-  userId: string,
 ): Promise<OpportunitySourceRow> {
   const base = slug || "fuente";
 

@@ -8,7 +8,7 @@ El roadmap sigue las siete etapas del documento maestro. Cada etapa se entrega c
 
 ## Etapa 1 — Identidad, autenticación, perfil y legajo básico
 
-**Estado general:** 🟡 entregada la base de identidad, autenticación y perfil. El legajo queda para la Etapa 2.
+**Estado general:** 🟡 entregada la base de identidad, autenticación y perfil. El legajo queda para una etapa posterior.
 
 | Entregable | Estado | Detalle |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ El roadmap sigue las siete etapas del documento maestro. Cada etapa se entrega c
 | Protección de rutas | ✅ | `src/proxy.ts` + validación en layout privado |
 | Perfil profesional | ✅ | Formulario, Zod, RLS, completitud |
 | Dashboard docente | ✅ | Bienvenida, completitud, cuenta, oportunidades, alertas, módulos |
-| Legajo básico (títulos y experiencia) | ⬜ | Tablas y RLS creadas; UI en Etapa 2 |
+| Legajo básico (títulos y experiencia) | ⬜ | Tablas y RLS creadas; UI pendiente |
 
 **Criterios de aceptación cumplidos**
 
@@ -34,35 +34,35 @@ El roadmap sigue las siete etapas del documento maestro. Cada etapa se entrega c
 
 ## Etapa 2 — Oportunidades, filtros, guardados y seguimiento
 
-**Estado:** ⬜ estructura preparada.
+**Estado:** 🟡 entregado el motor de oportunidades (catálogo, detalle, guardados, seguimiento y administración editorial básica). Quedan pendientes las alertas y el legajo.
 
-Ya existe:
+Entregado en el Incremento 2:
 
-- Modelo de dominio tipado (`lib/domain/opportunities.ts`).
-- Tablas `opportunity_sources` y `opportunities` con RLS de lectura pública.
-- Búsqueda full-text preparada (`search_vector` + índice GIN).
-- Página `/dashboard/oportunidades` con el alcance y los estados previstos.
+- [x] Modelo de dominio tipado (`lib/domain/opportunities.ts`), vigencia en hora de Tucumán y verificación editorial.
+- [x] Migraciones `0005` a `0007`: slugs, campos editoriales, roles, guardados y seguimiento con RLS, y bloqueo de vigencia en guardados y seguimiento.
+- [x] Catálogo público `/oportunidades` con buscador, filtros por tipo, nivel, especialidad y localidad, orden, paginación y estados vacío/error/carga.
+- [x] Detalle `/oportunidades/[slug]` con requisitos, documentación, ubicación, fuente original, verificación y aviso de vencimiento.
+- [x] Guardado y seguimiento privados por usuario en `/oportunidades/guardadas`.
+- [x] Panel administrativo `/admin/oportunidades` y `/admin/fuentes`, protegido en servidor y en base con `is_admin()`.
+- [x] Pruebas unitarias de vigencia, verificación, transiciones, sanitización y esquemas Zod.
 
 Pendiente:
 
-- [ ] Carga administrativa de oportunidades (manual y/o desde fuentes habilitadas).
-- [ ] Listado con filtros por tipo, nivel, especialidad, departamento y estado.
-- [ ] Detalle de oportunidad con fuente original y fecha de verificación.
-- [ ] Guardar, descartar y seguimiento con estados propios del docente.
 - [ ] Alertas por coincidencia de perfil.
 - [ ] Legajo: alta/edición de títulos y experiencia, adjuntos en Storage privado.
-- [ ] Pruebas de integración contra Supabase.
+- [ ] Panel de usuarios y métricas operativas del catálogo.
 
 ---
 
 ## Etapa 3 — Fuentes de información, administración y alertas
 
-**Estado:** ⬜
+**Estado:** 🟡 entregada la administración editorial básica. Faltan alertas e ingesta.
 
-- [ ] Panel de administración con roles.
-- [ ] Circuito de verificación: pendiente → publicada / rechazada, con historial.
-- [ ] Relevamiento de fuentes oficiales de Tucumán respetando condiciones de uso.
-- [ ] Ingesta automática solo donde esté permitido; si no, carga manual verificada.
+- [x] Panel de administración con roles (`user_roles`, `is_admin()`).
+- [x] Circuito de verificación explícito: pendiente → publicada / rechazada, y cierre/vencimiento sin borrado.
+- [x] Registro manual de fuentes en `/admin/fuentes`.
+- [x] Relevamiento de fuentes oficiales de Tucumán documentado como tarea operativa, sin cargar datos ficticios.
+- [ ] Ingesta automática solo donde esté permitido; mientras tanto, carga manual verificada.
 - [ ] Alertas por correo y en plataforma con preferencias.
 - [ ] Métricas operativas del catálogo.
 
@@ -115,15 +115,16 @@ Regla vigente: el acceso básico a información pública no se cobra.
 
 ---
 
-## Deuda registrada del incremento 1
+## Deuda registrada del incremento 2
 
 | Ítem | Impacto | Etapa prevista |
 | --- | --- | --- |
-| Tipos de base generados a mano | Mantenimiento | 2 |
-| Sin tests E2E | Cobertura de flujos | 2 |
-| Exportar/eliminar datos personales | Cumplimiento operativo | 2 |
-| Sin panel admin | Operación del catálogo | 3 |
-| Notificaciones no implementadas | Retención | 3 |
+| Tipos de base generados a mano | Mantenimiento | 3 |
+| Sin tests E2E automatizados | Cobertura de flujos | 3 |
+| Exportar/eliminar datos personales | Cumplimiento operativo | 3 |
+| Sin notificaciones ni alertas | Retención | 3 |
+| Sin historial de auditoría de acciones admin | Trazabilidad | 3 |
+| Ingesta automática de fuentes | Operación del catálogo | 3 |
 
 ---
 

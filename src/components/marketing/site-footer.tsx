@@ -4,7 +4,7 @@ import { siteConfig } from "@/config/site";
 
 const productLinks = [
   { label: "Qué es DOCENTIA", href: "/#producto" },
-  { label: "Oportunidades laborales", href: "/#oportunidades" },
+  { label: "Oportunidades laborales", href: "/oportunidades" },
   { label: "Herramientas docentes", href: "/#herramientas" },
   { label: "Beneficios", href: "/#para-docentes" },
 ];

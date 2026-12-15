@@ -4,10 +4,10 @@ import type { OpportunitySourceType, OpportunityStatus, OpportunityType } from "
 /**
  * Dominio del módulo de oportunidades laborales.
  *
- * Este archivo define el contrato oficial del catálogo (tipos, estados,
- * origen y verificación). La interfaz del catálogo se implementa en el
- * segundo incremento; aquí solo se prepara el modelo para integrar fuentes
- * oficiales y publicaciones privadas verificables.
+ * Define el contrato del catálogo (tipos, estados, origen, verificación y
+ * vigencia). El catálogo público, los guardados, el seguimiento y el panel
+ * administrativo consumen estas reglas; la validación de formularios vive en
+ * `lib/validation/opportunity.ts`.
  */
 
 export const OPPORTUNITY_TYPES = [
@@ -77,6 +77,21 @@ export function statusForAdminAction(action: OpportunityAdminAction): Opportunit
       return "cerrada";
     case "vencer":
       return "vencida";
+  }
+}
+
+/** Transiciones editoriales habilitadas desde cada estado. */
+export function getAllowedAdminActions(status: OpportunityStatus): OpportunityAdminAction[] {
+  switch (status) {
+    case "pendiente_revision":
+      return ["publicar", "rechazar"];
+    case "publicada":
+    case "actualizada":
+      return ["actualizar", "cerrar", "vencer"];
+    case "vencida":
+    case "cerrada":
+    case "rechazada":
+      return ["publicar"];
   }
 }
 
@@ -252,6 +267,11 @@ export const isoDateTimeSchema = z
   .trim()
   .refine((value) => !Number.isNaN(new Date(value).getTime()), "La fecha y hora no son válidas.");
 
+const httpUrlSchema = (message: string) =>
+  z
+    .url(message)
+    .refine((value) => /^https?:\/\//i.test(value), "El enlace debe comenzar con http:// o https://.");
+
 /** Contrato de creación/edición de una oportunidad (panel administrativo). */
 export const opportunitySchema = z
   .object({
@@ -275,7 +295,7 @@ export const opportunitySchema = z
     documentation: z.string().trim().max(3000, "Máximo 3000 caracteres.").optional().default(""),
     sourceType: z.enum(OPPORTUNITY_SOURCE_TYPES, "Indicá el origen de la información."),
     sourceName: z.string().trim().min(2, "Indicá la fuente.").max(140, "Máximo 140 caracteres."),
-    sourceUrl: z.url("Ingresá una URL válida de la fuente original."),
+    sourceUrl: httpUrlSchema("Ingresá una URL válida de la fuente original."),
     status: z.enum(OPPORTUNITY_STATUSES).default("pendiente_revision"),
     isVerified: z.boolean().default(false),
     lastVerifiedAt: isoDateTimeSchema.optional().nullable().default(null),

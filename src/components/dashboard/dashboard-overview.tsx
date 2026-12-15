@@ -30,7 +30,7 @@ export interface DashboardOverviewProps {
   completeness: ProfileCompleteness;
   opportunities: OpportunityRow[];
   opportunitiesFailed: boolean;
-  banners: { welcome?: boolean; passwordUpdated?: boolean };
+  banners: { welcome?: boolean; passwordUpdated?: boolean; adminDenied?: boolean };
 }
 
 function getGreeting() {
@@ -109,6 +109,19 @@ export function DashboardOverview({
         </Alert>
       ) : null}
 
+      {banners.adminDenied ? (
+        <Alert variant="warning">
+          <Info />
+          <div>
+            <AlertTitle>Acceso administrativo restringido</AlertTitle>
+            <AlertDescription>
+              Tu cuenta no tiene el rol de administración de oportunidades. Si necesitás ese acceso, solicitá la
+              asignación al equipo de DOCENTIA.
+            </AlertDescription>
+          </div>
+        </Alert>
+      ) : null}
+
       {/* Fila 1: perfil + cuenta */}
       <div className="grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
@@ -116,7 +129,7 @@ export function DashboardOverview({
             <div>
               <CardTitle>Completitud de tu perfil profesional</CardTitle>
               <CardDescription>
-                Un perfil completo mejora tus alertas y te prepara para el catálogo de oportunidades.
+                Un perfil completo mejora tus alertas y te ayuda a aprovechar mejor el catálogo de oportunidades.
               </CardDescription>
             </div>
             <div className="text-right">
@@ -205,8 +218,8 @@ export function DashboardOverview({
                 <Badge variant="default">Gratuito</Badge>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted">
-                Incluye tu perfil profesional y el acceso al catálogo de oportunidades cuando esté disponible. El plan
-                DOCENTIA PRO llega en la Etapa 4.
+                Incluye tu perfil profesional y el acceso al catálogo de oportunidades. El plan DOCENTIA PRO llega en la
+                Etapa 4.
               </p>
             </div>
             <Separator />
@@ -241,9 +254,9 @@ export function DashboardOverview({
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle>Oportunidades recientes</CardTitle>
-                <Badge variant="accent">Etapa 2</Badge>
+                <Badge variant="success">Disponible</Badge>
               </div>
-              <CardDescription>Publicaciones verificadas y con fuente identificada.</CardDescription>
+              <CardDescription>Publicaciones vigentes, verificadas y con fuente identificada.</CardDescription>
             </div>
             <Briefcase className="hidden size-5 shrink-0 text-forest/60 sm:block" />
           </CardHeader>
@@ -266,15 +279,15 @@ export function DashboardOverview({
                 </span>
                 <p className="mt-4 text-sm font-semibold text-ink">Todavía no hay oportunidades publicadas</p>
                 <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
-                  El catálogo se habilita en la próxima etapa con información real del Ministerio de Educación de
-                  Tucumán, juntas de clasificación e instituciones privadas. Cada oportunidad va a mostrar su fuente
-                  original y su fecha de verificación.
+                  El catálogo ya está abierto, pero solo se llena con información real y verificada de fuentes de
+                  Tucumán. No cargamos convocatorias de ejemplo: cada publicación va a mostrar su origen y su fecha de
+                  verificación.
                 </p>
                 <Link
-                  href="/dashboard/oportunidades"
+                  href="/oportunidades"
                   className={buttonVariants({ variant: "outline", size: "sm", className: "mt-5 h-9 px-4" })}
                 >
-                  Ver cómo funcionará el catálogo <ArrowUpRight />
+                  Explorar el catálogo <ArrowUpRight />
                 </Link>
               </div>
             ) : (
@@ -291,7 +304,11 @@ export function DashboardOverview({
                         </Badge>
                         <Badge variant="outline">{OPPORTUNITY_TYPE_LABELS[item.opportunity_type]}</Badge>
                       </div>
-                      <p className="mt-2 font-medium text-ink">{item.title}</p>
+                      <p className="mt-2 font-medium text-ink">
+                        <Link href={`/oportunidades/${item.slug}`} className="transition-colors hover:text-forest">
+                          {item.title}
+                        </Link>
+                      </p>
                       <p className="mt-1 text-sm text-muted">
                         {[item.institution_name, item.locality, item.department].filter(Boolean).join(" · ")}
                       </p>
@@ -352,10 +369,16 @@ export function DashboardOverview({
             <div className="flex gap-3 rounded-lg border border-line-soft bg-cream-tint p-3.5">
               <Info className="mt-0.5 size-4 shrink-0 text-forest" />
               <div className="text-sm">
-                <p className="font-medium text-ink">Catálogo en preparación</p>
+                <p className="font-medium text-ink">Catálogo de oportunidades disponible</p>
                 <p className="mt-1 text-xs leading-relaxed text-muted">
-                  Las oportunidades verificadas y las alertas personalizadas se habilitan en la Etapa 2.
+                  Ya podés buscar, filtrar, guardar oportunidades y registrar tu seguimiento personal.
                 </p>
+                <Link
+                  href="/oportunidades"
+                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-forest hover:underline"
+                >
+                  Explorar oportunidades <ArrowRight className="size-3.5" />
+                </Link>
               </div>
             </div>
 
@@ -384,7 +407,9 @@ export function DashboardOverview({
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs text-muted">
-            <Sparkles className="size-3.5 text-terracotta" /> 3 de 8 disponibles en esta etapa
+            <Sparkles className="size-3.5 text-terracotta" />
+            {dashboardModules.filter((module) => module.status === "disponible").length} de {dashboardModules.length}{" "}
+            disponibles en esta etapa
           </span>
         </div>
 

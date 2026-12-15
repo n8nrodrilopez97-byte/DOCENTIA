@@ -38,6 +38,11 @@
   --color-danger: #a6402f;
   --color-info: #2b5273;
 
+  /* Texto sobre fondos de estado: más oscuro que el acento para mantener contraste */
+  --color-success-ink: #1f4a36;
+  --color-warning-ink: #6d4a1a;
+  --color-danger-ink: #7a2c1f;
+
   --radius-xs: 0.25rem;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;

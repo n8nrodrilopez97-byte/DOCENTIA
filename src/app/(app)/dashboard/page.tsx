@@ -31,7 +31,7 @@ const EMPTY_PROFILE: CompletenessProfile = {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bienvenida?: string; clave?: string }>;
+  searchParams: Promise<{ bienvenida?: string; clave?: string; acceso?: string }>;
 }) {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
@@ -61,6 +61,7 @@ export default async function DashboardPage({
       banners={{
         welcome: Boolean(params.bienvenida),
         passwordUpdated: params.clave === "actualizada",
+        adminDenied: params.acceso === "admin",
       }}
     />
   );

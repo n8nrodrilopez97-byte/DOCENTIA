@@ -8,7 +8,7 @@ DOCENTIA centraliza oportunidades laborales, el legajo profesional y herramienta
 
 ---
 
-## Estado actual — Incremento 1
+## Estado actual — Incrementos 1 y 2
 
 | Área | Estado |
 | --- | --- |
@@ -19,11 +19,13 @@ DOCENTIA centraliza oportunidades laborales, el legajo profesional y herramienta
 | Protección de rutas privadas | ✅ Proxy + validación en servidor |
 | Perfil profesional con validación Zod | ✅ Implementado |
 | Dashboard docente responsive | ✅ Implementado |
-| Fundamentos del módulo de oportunidades | ✅ Dominio + esquema SQL (sin catálogo) |
+| Catálogo público `/oportunidades` | ✅ Implementado (requiere migraciones 0005 a 0007) |
+| Detalle, guardados y seguimiento personal | ✅ Implementado |
+| Panel administrativo de oportunidades y fuentes | ✅ Implementado, con rol asignado por SQL |
 | Migraciones y políticas RLS | ✅ Generadas (aplicar en Supabase) |
 | Typecheck, lint, tests y build | ✅ Verificados |
 
-Los módulos de oportunidades, legajo, herramientas, formación y marketplace se muestran en el panel marcados como **próximos desarrollos**. No se presentan como funcionalidades operativas y no contienen datos ficticios.
+El catálogo se muestra vacío hasta que exista información real verificada. No se cargan convocatorias de ejemplo ni se presentan publicaciones de terceros como oficiales. Legajo, alertas, herramientas, formación y marketplace siguen marcados como **próximos desarrollos**.
 
 ---
 
@@ -33,7 +35,7 @@ Los módulos de oportunidades, legajo, herramientas, formación y marketplace se
 - **React 19.3** + **TypeScript 5.9** (modo estricto)
 - **Tailwind CSS 4** con tokens de diseño propios
 - **Componentes UI** estilo shadcn/ui escritos sobre Tailwind (sin dependencias Radix innecesarias)
-- **Supabase**: PostgreSQL, Auth y Storage (Storage se habilita en la Etapa 2)
+- **Supabase**: PostgreSQL, Auth y Storage (Storage se habilita junto al legajo)
 - **Zod 4** para validaciones compartidas cliente/servidor
 - **Vitest** para pruebas de dominio y validaciones
 
@@ -65,7 +67,7 @@ Completar en `.env.local`:
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Pública | Project URL de Supabase (Project Settings → API) |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Pública | Anon public key (Project Settings → API) |
-| `SUPABASE_SERVICE_ROLE_KEY` | **Secreta** | Solo para scripts administrativos del servidor. No se usa en este incremento |
+| `SUPABASE_SERVICE_ROLE_KEY` | **Secreta** | Solo para tareas administrativas fuera de la UI. No se usa en las páginas ni en las server actions |
 | `NEXT_PUBLIC_SITE_URL` | Pública | `http://localhost:3000` en desarrollo |
 
 > Las variables `NEXT_PUBLIC_*` se incorporan al bundle en tiempo de build. Definilas antes de compilar para producción.
@@ -93,8 +95,31 @@ Abrir cada archivo de `supabase/migrations/` y ejecutarlo en orden:
 2. `20260101000002_teacher_titles.sql`
 3. `20260101000003_teacher_experience.sql`
 4. `20260101000004_opportunities.sql`
+5. `20260101000005_opportunity_catalog.sql`
+6. `20260101000006_saved_opportunities_tracking.sql`
+7. `20260101000007_tracking_vigency_guards.sql`
 
 Las migraciones ya aplicadas **no se modifican**: todo cambio de esquema requiere un archivo nuevo.
+
+### 4.1. Asignar el primer administrador
+
+El catálogo se opera con un rol administrativo que no se puede autoasignar desde la aplicación. Después de registrarte y confirmar tu cuenta, ejecutá en el SQL Editor de Supabase:
+
+```sql
+insert into public.user_roles (user_id, role)
+select id, 'admin' from auth.users where email = 'tu-correo@ejemplo.com'
+on conflict (user_id, role) do nothing;
+```
+
+Verificá que el rol quedó asignado:
+
+```sql
+select u.email, r.role
+from public.user_roles r
+join auth.users u on u.id = r.user_id;
+```
+
+No existe una pantalla para otorgar roles y el cliente no puede escribir en `user_roles`.
 
 ### 5. Configurar Auth en Supabase
 
@@ -135,26 +160,38 @@ npm run build
 | Ruta | Descripción |
 | --- | --- |
 | `/` | Landing institucional |
+| `/oportunidades` | Catálogo con búsqueda, filtros, orden y paginación |
+| `/oportunidades/[slug]` | Detalle con fuente original, verificación y vigencia |
 | `/registro` | Creación de cuenta |
 | `/login` | Inicio de sesión |
 | `/recuperar` | Solicitud de enlace de recuperación |
 | `/actualizar-password` | Definición de contraseña nueva (requiere sesión de recuperación) |
 | `/auth/callback` | Route Handler de Supabase Auth (PKCE / token de email) |
 
-### Privadas (`/dashboard`)
+### Privadas
 
 | Ruta | Estado |
 | --- | --- |
 | `/dashboard` | Panel docente |
 | `/dashboard/perfil` | Perfil profesional editable |
 | `/dashboard/configuracion` | Cuenta, seguridad y privacidad |
-| `/dashboard/oportunidades` | Estructura del catálogo (Etapa 2) |
-| `/dashboard/legajo` | Alcance del legajo (Etapa 2) |
+| `/dashboard/oportunidades` | Redirección compatible a `/oportunidades` |
+| `/oportunidades/guardadas` | Lista privada y seguimiento personal |
+| `/dashboard/legajo` | Alcance del legajo (próxima etapa) |
 | `/dashboard/herramientas` | Alcance de herramientas (Etapa 5) |
 | `/dashboard/formacion` | Alcance de formación (Etapa 6) |
 | `/dashboard/marketplace` | Alcance del marketplace (Etapa 6) |
 
-Todo `/dashboard/*` está protegido por el proxy de sesión y, además, por validación de usuario en el servidor.
+### Administración
+
+| Ruta | Descripción |
+| --- | --- |
+| `/admin/oportunidades` | Revisión, alta, edición y transiciones editoriales |
+| `/admin/oportunidades/nueva` | Carga manual de una oportunidad |
+| `/admin/fuentes` | Registro y listado de fuentes |
+| `/admin/oportunidades/[id]` | Edición de una oportunidad |
+
+Todo `/dashboard/*`, `/oportunidades/guardadas` y `/admin/*` está protegido por el proxy de sesión, validado otra vez en el servidor y respaldado por RLS. El rol administrativo se verifica en la base.
 
 ---
 
@@ -165,8 +202,11 @@ Todo `/dashboard/*` está protegido por el proxy de sesión y, además, por vali
 | `profiles` | Perfil profesional 1:1 con `auth.users` | Solo el titular (select/insert/update) |
 | `teacher_titles` | Títulos declarados (legajo) | Solo el titular (CRUD) |
 | `teacher_experience` | Experiencia declarada (legajo) | Solo el titular (CRUD) |
-| `opportunity_sources` | Fuentes del catálogo | Lectura de fuentes activas; escritura solo `service_role` |
-| `opportunities` | Catálogo de oportunidades | Lectura pública solo de `publicada`/`actualizada`; escritura solo `service_role` |
+| `opportunity_sources` | Fuentes del catálogo | Lectura de activas; admin puede ver todas y escribir |
+| `opportunities` | Catálogo de oportunidades | Lectura pública de `publicada`/`actualizada`; admin puede ver todas y escribir |
+| `user_roles` | Roles administrativos | Lectura propia; escritura solo SQL/service_role |
+| `saved_opportunities` | Lista personal de guardadas | Solo el titular |
+| `opportunity_tracking` | Seguimiento personal | Solo el titular |
 
 El alta del perfil se crea automáticamente con el trigger `on_auth_user_created` al registrarse un usuario. El email del perfil se sincroniza desde Auth y no es editable por el usuario.
 
@@ -175,8 +215,10 @@ El alta del perfil se crea automáticamente con el trigger `on_auth_user_created
 ## Seguridad
 
 - Row Level Security activo en todas las tablas expuestas.
-- El rol `anon` no tiene acceso a `profiles`, `teacher_titles` ni `teacher_experience`.
-- Las consultas del servidor usan la sesión del usuario (anon key + cookies), nunca `service_role`.
+- El rol `anon` no tiene acceso a `profiles`, `teacher_titles`, `teacher_experience`, `user_roles`, `saved_opportunities` ni `opportunity_tracking`.
+- El rol administrativo se guarda en `user_roles` y se verifica con `public.is_admin()`; nunca se acepta un rol del cliente.
+- Las consultas de la UI usan la sesión del usuario (anon key + cookies), nunca `service_role`.
+- Guardados y seguimiento solo son visibles para su titular y exigen una oportunidad abierta.
 - Validación Zod en cliente y revalidación obligatoria en el servidor.
 - Redirecciones post-login restringidas a rutas internas (`safeNextPath`).
 - Secretos solo en variables de entorno; `.env.local` excluido de Git.
@@ -195,8 +237,9 @@ El alta del perfil se crea automáticamente con el trigger `on_auth_user_created
 
 ## Problemas conocidos de este incremento
 
-- El catálogo de oportunidades no está disponible: solo existe su estructura de dominio y SQL.
-- No hay panel administrativo ni carga de fuentes (Etapa 3).
+- El catálogo está operativo, pero permanece vacío hasta que se carguen oportunidades reales desde `/admin/oportunidades`.
+- Las migraciones `0005` a `0007` deben aplicarse antes de usar guardados, seguimiento y administración.
+- No hay alertas, notificaciones ni ingesta automática de fuentes (Etapa 3).
 - La exportación y eliminación de datos personales está prevista, pero no implementada.
 - El envío de correos depende de la configuración de SMTP de Supabase; en el plan gratuito hay límites de frecuencia.
-- No hay tests end-to-end de navegador; las pruebas cubren dominio y validaciones.
+- No hay tests end-to-end automatizados de navegador; las pruebas cubren dominio, validaciones y datos puros, y la verificación visual se hace manualmente en 390 px y 1440 px.

@@ -13,7 +13,23 @@ export interface OpportunityActionState {
   status: "idle" | "success" | "error";
   message: string;
   fieldErrors: Record<string, string>;
+  /** Valores enviados, para conservar el formulario cuando la validación falla. */
+  values?: Record<string, string>;
 }
+
+/** Convierte FormData en un registro plano de strings (campos repetidos: último valor). */
+export function formDataToRecord(formData: FormData): Record<string, string> {
+  const result: Record<string, string> = {};
+  formData.forEach((value, key) => {
+    if (typeof value === "string") result[key] = value;
+  });
+  return result;
+}
+
+const httpUrlSchema = (message: string) =>
+  z
+    .url(message)
+    .refine((value) => /^https?:\/\//i.test(value), "El enlace debe comenzar con http:// o https://.");
 
 export const initialOpportunityActionState: OpportunityActionState = {
   status: "idle",
@@ -104,7 +120,7 @@ export const adminOpportunityFormSchema = z
     sourceId: z.union([z.uuid("Fuente inválida."), z.literal("")]).optional().default(""),
     sourceType: z.enum(OPPORTUNITY_SOURCE_TYPES, "Indicá el origen de la información."),
     sourceName: z.string().trim().min(2, "Indicá el nombre de la fuente.").max(140, "Máximo 140 caracteres."),
-    sourceUrl: z.url("Ingresá una URL válida de la fuente original."),
+    sourceUrl: httpUrlSchema("Ingresá una URL válida de la fuente original."),
   })
   .refine((data) => !data.closesAt || data.closesAt >= data.publishedAt, {
     message: "La fecha de cierre no puede ser anterior a la publicación.",
@@ -141,7 +157,7 @@ export function readAdminOpportunityFormData(formData: FormData) {
 // ---------------------------------------------------------------------------
 export const sourceFormSchema = z.object({
   name: z.string().trim().min(2, "Indicá el nombre de la fuente.").max(140, "Máximo 140 caracteres."),
-  url: z.url("Ingresá una URL válida."),
+  url: httpUrlSchema("Ingresá una URL válida."),
   sourceType: z.enum(OPPORTUNITY_SOURCE_TYPES, "Indicá el tipo de fuente."),
   jurisdiction: z.string().trim().min(2, "Indicá la jurisdicción.").max(80, "Máximo 80 caracteres."),
   department: z.string().trim().max(80, "Máximo 80 caracteres.").optional().default(""),
@@ -208,13 +224,13 @@ export const slugSchema = z
 
 export const saveToggleSchema = z.object({
   opportunityId: opportunityIdSchema,
-  slug: slugSchema.optional().default(""),
+  slug: z.union([slugSchema, z.literal("")]).optional().default(""),
   intent: z.enum(["save", "unsave"]),
 });
 
 export const trackingIdentitySchema = z.object({
   opportunityId: opportunityIdSchema,
-  slug: slugSchema.optional().default(""),
+  slug: z.union([slugSchema, z.literal("")]).optional().default(""),
 });
 
 export const applyAdminActionSchema = z.object({

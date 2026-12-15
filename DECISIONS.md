@@ -1,6 +1,6 @@
 # Registro de decisiones (ADR)
 
-Cada decisión relevante del incremento 1, con su contexto, la alternativa descartada y las consecuencias.
+Cada decisión relevante de los incrementos 1 y 2, con su contexto, la alternativa descartada y las consecuencias.
 
 ---
 
@@ -167,3 +167,99 @@ Cada decisión relevante del incremento 1, con su contexto, la alternativa desca
 **Decisión.** Toda la interfaz usa voseo ("Completá", "Podés", "Revisá"). El perfil y la configuración mencionan la Ley 25.326 y explican que el perfil es privado y protegido por RLS. La exportación y eliminación de datos aparece como "Próximamente" porque no está implementada.
 
 **Consecuencias.** Consistencia cultural con el público objetivo y transparencia sobre capacidades reales.
+
+---
+
+## ADR-016 — Rol administrativo en base y asignación manual
+
+**Estado:** aceptada
+
+**Contexto.** El panel de oportunidades necesita escritura editorial sin convertir a usuarios comunes en administradores ni confiar en roles enviados por el cliente.
+
+**Decisión.** La migración `0005` crea `public.user_roles` y la función `public.is_admin()` con `SECURITY DEFINER` y `search_path = public`. La tabla no tiene políticas de escritura para `anon` ni `authenticated`; el rol se asigna solo desde SQL Editor o `service_role`. La UI consulta el rol al servidor con `isUserAdmin`, y las políticas RLS lo vuelven a exigir.
+
+**Consecuencias.** Ocultar un botón no es la única defensa: aunque alguien forje una petición, PostgreSQL rechaza la escritura. La asignación sigue siendo una operación manual documentada.
+
+---
+
+## ADR-017 — Oportunidades y fuentes no se borran
+
+**Estado:** aceptada
+
+**Decisión.** No se crean políticas de DELETE sobre `opportunities` ni `opportunity_sources`. El circuito editorial usa `rechazada`, `cerrada` o `vencida`, y la desactivación de fuentes mediante `is_active`.
+
+**Motivo.** Conservar trazabilidad de lo publicado y evitar que un error administrativo elimine evidencia de una convocatoria.
+
+**Consecuencias.** La base conserva histórico; una limpieza futura requerirá un procedimiento operativo explícito y auditado.
+
+---
+
+## ADR-018 — Vigencia calculada por fecha de cierre en hora de Tucumán
+
+**Estado:** aceptada
+
+**Contexto.** El estado editorial puede quedar desactualizado aunque la fecha de cierre ya haya pasado. Mostrar una oportunidad vencida como vigente afecta la confianza del producto.
+
+**Decisión.** `getTodayInTucuman` y `getOpportunityVigency` calculan la fecha en `America/Argentina/Tucuman`. El catálogo excluye por consulta las publicaciones con `closes_at` anterior a hoy; el detalle conserva la ficha como referencia, pero deshabilita guardado y seguimiento. Las políticas de guardado y seguimiento también exigen que la oportunidad esté abierta.
+
+**Consecuencias.** Una oportunidad vencida nunca se presenta como vigente, incluso si el administrador todavía no actualizó su estado.
+
+---
+
+## ADR-019 — Catálogo público fuera del dashboard
+
+**Estado:** aceptada
+
+**Decisión.** `/oportunidades` y `/oportunidades/[slug]` viven en el grupo `(public)` con header y footer institucionales. `/dashboard/oportunidades` queda como redirección para no romper enlaces anteriores. `/oportunidades/guardadas` y `/admin/*` se agregan a las rutas protegidas del proxy y se validan otra vez en el servidor.
+
+**Motivo.** El catálogo es información pública y no debe exigir sesión; guardadas y administración sí son privadas.
+
+**Consecuencias.** Mejor descubrimiento y SEO del catálogo, con una separación clara entre lectura pública y operaciones privadas.
+
+---
+
+## ADR-020 — Filtros GET nativos y búsqueda con `ilike` saneada
+
+**Estado:** aceptada
+
+**Decisión.** El catálogo usa un formulario GET nativo para que los filtros funcionen sin JavaScript y queden en la URL. La búsqueda se resuelve con `ilike` sobre título, institución y especialidad; `sanitizeSearchTerm` elimina caracteres reservados de PostgREST. Los filtros de localidad y especialidad ofrecen `datalist` con valores reales del catálogo.
+
+**Alternativas descartadas.** Enviar la búsqueda full-text como parámetro libre a PostgREST o depender de un cliente interactivo para filtrar.
+
+**Consecuencias.** Enlaces compartibles, navegación accesible y consultas predecibles. El `search_vector` queda disponible para una futura búsqueda avanzada, pero no es la fuente principal de este incremento.
+
+---
+
+## ADR-021 — Guardados y seguimiento privados con restricción de oportunidad abierta
+
+**Estado:** aceptada
+
+**Decisión.** `saved_opportunities` y `opportunity_tracking` tienen RLS de propietario y unicidad por `(user_id, opportunity_id)`. Las políticas de alta y actualización exigen que la oportunidad siga en estado público y con cierre vigente. La identidad siempre proviene de `getCurrentUser()`; el formulario solo envía el id de la oportunidad.
+
+**Consecuencias.** El seguimiento es un registro personal del docente, no una postulación oficial. DOCENTIA no envía datos a organismos ni afirma haber realizado trámites.
+
+---
+
+## ADR-022 — Transiciones editoriales explícitas y validadas en servidor
+
+**Estado:** aceptada
+
+**Decisión.** Publicar, marcar como actualizada, rechazar, cerrar y vencer son acciones separadas. El servidor consulta el estado actual, comprueba `getAllowedAdminActions` y recién después aplica el cambio. Publicar o actualizar registran `last_verified_at` y `verified_by` automáticamente.
+
+**Motivo.** Evitar que una petición forjada saltee el circuito de revisión y publique una oportunidad sin verificación.
+
+**Consecuencias.** El panel es predecible y el estado editorial conserva su significado. La edición de contenido no cambia el estado por sí sola.
+
+---
+
+## ADR-023 — Las políticas de vigencia se corrigen con una migración nueva
+
+**Estado:** aceptada
+
+**Contexto.** Las políticas de guardados y seguimiento de la migración `0006` exigían que la oportunidad estuviera publicada, pero no que su fecha de cierre siguiera vigente: una publicación vencida por fecha podía guardarse o seguirse si el administrador todavía no había actualizado su estado. Durante la revisión del incremento se detectó que `0006` ya estaba aplicada en el proyecto de Supabase.
+
+**Decisión.** `0006` se deja intacta y el endurecimiento va en `20260101000007_tracking_vigency_guards.sql`, que reemplaza las políticas de alta de `saved_opportunities` y de alta/actualización de `opportunity_tracking`, y agrega la restricción `opportunity_tracking_dates_valid` de forma condicional (`pg_constraint`). Las políticas de borrado no cambian: el docente siempre puede quitar de su lista una publicación vencida.
+
+**Alternativa descartada.** Editar `0006` en el lugar. Habría dejado la base real y el repositorio en estados distintos, y una reaplicación del archivo no habría corregido las políticas existentes.
+
+**Consecuencias.** El historial de migraciones refleja lo que efectivamente se ejecutó. Cualquier ajuste futuro de políticas sigue la misma regla: archivo nuevo con timestamp, idempotente y sin datos de ejemplo.

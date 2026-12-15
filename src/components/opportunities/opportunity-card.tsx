@@ -10,7 +10,7 @@ export function OpportunityCard({ opportunity }: { opportunity: OpportunityRow }
   const detailHref = `/oportunidades/${opportunity.slug}`;
 
   return (
-    <article className="flex h-full flex-col rounded-xl border border-line-soft bg-surface p-5 shadow-soft transition-all hover:border-forest/25 hover:shadow-lifted">
+    <article className="flex h-full min-w-0 flex-col rounded-xl border border-line-soft bg-surface p-5 shadow-soft transition-all hover:border-forest/25 hover:shadow-lifted">
       <OpportunityBadges opportunity={opportunity} />
 
       <h3 className="mt-3.5 text-[1.0625rem] leading-snug font-semibold tracking-[-0.01em] text-ink">

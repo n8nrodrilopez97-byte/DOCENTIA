@@ -16,6 +16,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
+  buildCatalogQuery,
   hasActiveCatalogFilters,
   parseCatalogSearchParams,
 } from "@/lib/validation/opportunity";
@@ -53,6 +54,7 @@ export default async function OportunidadesPage({
 
   const user = await getCurrentUser();
   const filtersActive = hasActiveCatalogFilters(params);
+  const pageOutOfRange = !catalog.failed && catalog.total > 0 && catalog.items.length === 0;
 
   return (
     <div className="container-page py-10 lg:py-14">
@@ -157,7 +159,21 @@ export default async function OportunidadesPage({
                   <Briefcase className="size-5" />
                 )}
               </span>
-              {filtersActive || params.orden !== "recientes" ? (
+              {pageOutOfRange ? (
+                <>
+                  <h2 className="mt-4 text-base font-semibold text-ink">Esta página no tiene más resultados</h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
+                    Los filtros siguen activos, pero la página solicitada quedó fuera del total de publicaciones
+                    disponibles.
+                  </p>
+                  <Link
+                    href={buildCatalogQuery({ ...params, page: 1 })}
+                    className={buttonVariants({ variant: "outline", size: "sm", className: "mt-5 h-9 px-4" })}
+                  >
+                    Volver a la primera página
+                  </Link>
+                </>
+              ) : filtersActive || params.orden !== "recientes" ? (
                 <>
                   <h2 className="mt-4 text-base font-semibold text-ink">
                     No encontramos oportunidades con esos filtros
@@ -213,7 +229,7 @@ export default async function OportunidadesPage({
             </div>
           ) : (
             <>
-              <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {catalog.items.map((opportunity) => (
                   <OpportunityCard key={opportunity.id} opportunity={opportunity} />
                 ))}

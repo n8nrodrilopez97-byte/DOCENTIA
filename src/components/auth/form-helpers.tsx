@@ -19,9 +19,9 @@ export function FormAlert({
   children: ReactNode;
 }) {
   const styles: Record<typeof variant, string> = {
-    danger: "border-danger/25 bg-danger/8 text-[#7a2c1f]",
-    success: "border-success/20 bg-success/8 text-[#1f4a36]",
-    warning: "border-warning/25 bg-warning/8 text-[#6d4a1a]",
+    danger: "border-danger/25 bg-danger/8 text-danger-ink",
+    success: "border-success/20 bg-success/8 text-success-ink",
+    warning: "border-warning/25 bg-warning/8 text-warning-ink",
     info: "border-forest/15 bg-forest-tint/70 text-forest-deep",
   };
 

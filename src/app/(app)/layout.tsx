@@ -32,6 +32,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     email: viewer.email,
     initials: getInitials(firstName, lastName),
     completenessPercent: viewer.completeness?.percent ?? 0,
+    isAdmin: viewer.isAdmin,
   };
 
   return (

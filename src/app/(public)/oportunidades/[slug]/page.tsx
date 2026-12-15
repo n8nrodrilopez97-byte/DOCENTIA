@@ -429,4 +429,9 @@ export default async function OportunidadDetallePage({
                 <span>Tenés un seguimiento personal guardado para esta oportunidad.</span>
               </p>
             ) : null}
-    
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

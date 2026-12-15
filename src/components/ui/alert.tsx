@@ -8,9 +8,9 @@ export const alertVariants = cva(
     variants: {
       variant: {
         info: "border-forest/15 bg-forest-tint/70 text-forest-deep [&>svg]:text-forest",
-        warning: "border-warning/25 bg-warning/8 text-[#6d4a1a] [&>svg]:text-warning",
-        success: "border-success/20 bg-success/8 text-[#1f4a36] [&>svg]:text-success",
-        danger: "border-danger/25 bg-danger/8 text-[#7a2c1f] [&>svg]:text-danger",
+        warning: "border-warning/25 bg-warning/8 text-warning-ink [&>svg]:text-warning",
+        success: "border-success/20 bg-success/8 text-success-ink [&>svg]:text-success",
+        danger: "border-danger/25 bg-danger/8 text-danger-ink [&>svg]:text-danger",
       },
     },
     defaultVariants: { variant: "info" },

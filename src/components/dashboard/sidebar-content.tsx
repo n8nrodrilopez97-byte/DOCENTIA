@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, ShieldCheck } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -14,6 +14,7 @@ export interface SidebarProfile {
   email: string;
   initials: string;
   completenessPercent: number;
+  isAdmin?: boolean;
 }
 
 function isActivePath(pathname: string, href: string) {
@@ -79,6 +80,17 @@ export function SidebarContent({
       </div>
 
       <div className="shrink-0 border-t border-white/8 p-3">
+        {profile.isAdmin ? (
+          <Link
+            href="/admin/oportunidades"
+            onClick={onNavigate}
+            className="mb-2 flex items-center gap-2.5 rounded-lg border border-terracotta/25 bg-terracotta/10 px-3 py-2.5 text-xs font-medium text-terracotta-tint transition-colors hover:bg-terracotta/15"
+          >
+            <ShieldCheck aria-hidden="true" className="size-4 shrink-0" />
+            Administración
+          </Link>
+        ) : null}
+
         <Link
           href="/dashboard/perfil"
           onClick={onNavigate}
